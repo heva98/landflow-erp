@@ -1,0 +1,412 @@
+diff --git a/.gitignore b/.gitignore
+index ff2b595..bfba071 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -25,3 +25,6 @@ frontend/.env
+ .idea/
+ .DS_Store
+ Thumbs.db
++
++# production virtualenv
++eva/
+diff --git a/backend/config/settings.py b/backend/config/settings.py
+index 9cdb550..5a6b453 100644
+--- a/backend/config/settings.py
++++ b/backend/config/settings.py
+@@ -189,6 +189,17 @@ SIMPLE_JWT = {
+ # https://github.com/adamchainz/django-cors-headers
+ 
+ CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=['http://localhost:5173'])
++CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
++
++
++# Production hardening (active when DEBUG=False, i.e. behind nginx + HTTPS)
++
++if not DEBUG:
++    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
++    USE_X_FORWARDED_HOST = True
++    SESSION_COOKIE_SECURE = True
++    CSRF_COOKIE_SECURE = True
++    SECURE_CONTENT_TYPE_NOSNIFF = True
+ 
+ 
+ # Email
+diff --git a/backend/requirements.txt b/backend/requirements.txt
+index b7bbc45..8c5a854 100644
+--- a/backend/requirements.txt
++++ b/backend/requirements.txt
+@@ -12,5 +12,6 @@ openpyxl==3.1.5
+ reportlab==4.4.4
+ Pillow==12.3.0
+ qrcode==8.2
++gunicorn==23.0.0
+ pytest==9.1.1
+ pytest-django==4.12.0
+diff --git a/deploy/backend.env.production b/deploy/backend.env.production
+new file mode 100644
+index 0000000..9a9fd0c
+--- /dev/null
++++ b/deploy/backend.env.production
+@@ -0,0 +1,25 @@
++# Copy to /home/deployuser/landflow-erp/backend/.env  (setup.sh does this and fills the secrets)
++DEBUG=False
++SECRET_KEY=__SECRET_KEY__
++ALLOWED_HOSTS=land.shoppy.co.tz
++
++DATABASE_URL=postgres://landflow:__DB_PASSWORD__@localhost:5432/landflow
++
++# Frontend is served from the same domain, so CORS is only a fallback
++CORS_ALLOWED_ORIGINS=https://land.shoppy.co.tz
++CSRF_TRUSTED_ORIGINS=https://land.shoppy.co.tz
++
++# Redis DB 3 so it doesn't collide with other apps on the server
++CELERY_BROKER_URL=redis://localhost:6379/3
++CELERY_RESULT_BACKEND=redis://localhost:6379/3
++
++EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
++EMAIL_HOST=
++EMAIL_PORT=587
++EMAIL_HOST_USER=
++EMAIL_HOST_PASSWORD=
++EMAIL_USE_TLS=True
++DEFAULT_FROM_EMAIL=LandFlow ERP <noreply@shoppy.co.tz>
++
++# Blank = uploads stored on disk in backend/media (served by nginx)
++AWS_STORAGE_BUCKET_NAME=
+diff --git a/deploy/landflow-celery.service b/deploy/landflow-celery.service
+new file mode 100644
+index 0000000..489dace
+--- /dev/null
++++ b/deploy/landflow-celery.service
+@@ -0,0 +1,13 @@
++[Unit]
++Description=LandFlow ERP Celery worker
++After=network.target redis-server.service postgresql.service
++
++[Service]
++User=deployuser
++Group=deployuser
++WorkingDirectory=/home/deployuser/landflow-erp/backend
++ExecStart=/home/deployuser/landflow-erp/backend/eva/bin/celery -A config worker --loglevel=INFO --concurrency=2
++Restart=always
++
++[Install]
++WantedBy=multi-user.target
+diff --git a/deploy/landflow-celerybeat.service b/deploy/landflow-celerybeat.service
+new file mode 100644
+index 0000000..09c67f9
+--- /dev/null
++++ b/deploy/landflow-celerybeat.service
+@@ -0,0 +1,14 @@
++[Unit]
++Description=LandFlow ERP Celery beat (reservation expiry, installment reminders)
++After=network.target redis-server.service
++
++[Service]
++User=deployuser
++Group=deployuser
++WorkingDirectory=/home/deployuser/landflow-erp/backend
++ExecStart=/home/deployuser/landflow-erp/backend/eva/bin/celery -A config beat --loglevel=INFO \
++    --schedule=/home/deployuser/landflow-erp/backend/celerybeat-schedule
++Restart=always
++
++[Install]
++WantedBy=multi-user.target
+diff --git a/deploy/landflow-gunicorn.service b/deploy/landflow-gunicorn.service
+new file mode 100644
+index 0000000..d803416
+--- /dev/null
++++ b/deploy/landflow-gunicorn.service
+@@ -0,0 +1,16 @@
++[Unit]
++Description=LandFlow ERP (gunicorn)
++After=network.target postgresql.service redis-server.service
++
++[Service]
++User=deployuser
++Group=deployuser
++WorkingDirectory=/home/deployuser/landflow-erp/backend
++RuntimeDirectory=landflow
++ExecStart=/home/deployuser/landflow-erp/backend/eva/bin/gunicorn config.wsgi:application \
++    --bind unix:/run/landflow/gunicorn.sock --workers 3 --timeout 120 \
++    --access-logfile - --error-logfile -
++Restart=always
++
++[Install]
++WantedBy=multi-user.target
+diff --git a/deploy/nginx-land.shoppy.co.tz.conf b/deploy/nginx-land.shoppy.co.tz.conf
+new file mode 100644
+index 0000000..225426a
+--- /dev/null
++++ b/deploy/nginx-land.shoppy.co.tz.conf
+@@ -0,0 +1,32 @@
++# /etc/nginx/sites-available/land.shoppy.co.tz
++# certbot --nginx will add the 443/SSL block and the http->https redirect.
++server {
++    listen 80;
++    server_name land.shoppy.co.tz;
++
++    client_max_body_size 50M;   # document / survey uploads
++
++    # React build (Vite output)
++    root /home/deployuser/landflow-erp/frontend/dist;
++    index index.html;
++
++    # Django API + admin
++    location ~ ^/(api|admin)/ {
++        proxy_pass http://unix:/run/landflow/gunicorn.sock;
++        proxy_set_header Host $host;
++        proxy_set_header X-Real-IP $remote_addr;
++        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
++        proxy_set_header X-Forwarded-Proto $scheme;
++        proxy_read_timeout 120s;   # PDF / Excel report generation
++    }
++
++    # Django admin static + user uploads
++    location /static/ { alias /home/deployuser/landflow-erp/backend/staticfiles/; expires 30d; }
++    location /media/  { alias /home/deployuser/landflow-erp/backend/media/; }
++
++    # Hashed Vite assets: cache hard
++    location /assets/ { expires 1y; add_header Cache-Control "public, immutable"; try_files $uri =404; }
++
++    # SPA fallback for client-side routes (/projects, /plots/123, ...)
++    location / { try_files $uri $uri/ /index.html; }
++}
+diff --git a/deploy/setup.sh b/deploy/setup.sh
+new file mode 100755
+index 0000000..704fbb4
+--- /dev/null
++++ b/deploy/setup.sh
+@@ -0,0 +1,80 @@
++#!/usr/bin/env bash
++# First-time deploy of LandFlow ERP to land.shoppy.co.tz.
++# Clone as deployuser first, then run this as root:
++#   sudo -u deployuser git clone https://github.com/heva98/landflow-erp /home/deployuser/landflow-erp
++#   sudo bash /home/deployuser/landflow-erp/deploy/setup.sh
++set -euo pipefail
++
++DEPLOY_USER=deployuser
++APP=/home/$DEPLOY_USER/landflow-erp
++DOMAIN=land.shoppy.co.tz
++PY=${PY:-python3.12}
++as_user() { sudo -u "$DEPLOY_USER" -H bash -c "$*"; }
++
++echo "==> System packages"
++apt-get update -y
++apt-get install -y nginx postgresql redis-server git certbot python3-certbot-nginx
++if ! command -v "$PY" >/dev/null; then
++  echo "    $PY not found - installing from deadsnakes (Django 6 needs Python 3.12+)"
++  apt-get install -y software-properties-common
++  add-apt-repository -y ppa:deadsnakes/ppa && apt-get update -y
++  apt-get install -y python3.12 python3.12-venv python3.12-dev
++fi
++NODE_MAJOR=$(node -v 2>/dev/null | sed 's/v\([0-9]*\).*/\1/' || echo 0)
++if [ "${NODE_MAJOR:-0}" -lt 22 ]; then
++  echo "    Node >= 22 needed for Vite 8 - installing Node 22"
++  curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
++  apt-get install -y nodejs
++fi
++
++echo "==> Database"
++if [ ! -f "$APP/backend/.env" ]; then
++  DB_PASSWORD=$(openssl rand -hex 16)
++  sudo -u postgres psql -tc "SELECT 1 FROM pg_roles WHERE rolname='landflow'" | grep -q 1 \
++    && sudo -u postgres psql -c "ALTER USER landflow WITH PASSWORD '$DB_PASSWORD';" \
++    || sudo -u postgres psql -c "CREATE USER landflow WITH PASSWORD '$DB_PASSWORD';"
++  sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname='landflow'" | grep -q 1 \
++    || sudo -u postgres psql -c "CREATE DATABASE landflow OWNER landflow;"
++
++  SECRET_KEY=$(openssl rand -base64 48 | tr -d '\n/+=')
++  sed -e "s|__SECRET_KEY__|$SECRET_KEY|" -e "s|__DB_PASSWORD__|$DB_PASSWORD|" \
++      "$APP/deploy/backend.env.production" > "$APP/backend/.env"
++  chown "$DEPLOY_USER:$DEPLOY_USER" "$APP/backend/.env"
++  chmod 600 "$APP/backend/.env"
++  echo "    wrote backend/.env"
++fi
++
++chown -R "$DEPLOY_USER:$DEPLOY_USER" "$APP"
++
++echo "==> Backend (as $DEPLOY_USER)"
++as_user "cd '$APP/backend' && { [ -d eva ] || $PY -m venv eva; } \
++  && eva/bin/pip install -q --upgrade pip \
++  && eva/bin/pip install -q -r requirements.txt \
++  && eva/bin/python manage.py migrate --noinput \
++  && eva/bin/python manage.py collectstatic --noinput && mkdir -p media"
++
++echo "==> Frontend (as $DEPLOY_USER)"
++as_user "cd '$APP/frontend' && echo 'VITE_API_BASE_URL=https://$DOMAIN/api/v1' > .env.production \
++  && npm ci && npm run build"
++
++echo "==> Let nginx read the build, static and media files"
++chmod o+x "/home/$DEPLOY_USER" "$APP" "$APP/frontend" "$APP/backend"
++chmod -R o+rX "$APP/frontend/dist" "$APP/backend/staticfiles" "$APP/backend/media"
++
++echo "==> Services"
++cp "$APP"/deploy/landflow-*.service /etc/systemd/system/
++systemctl daemon-reload
++systemctl enable --now landflow-gunicorn landflow-celery landflow-celerybeat
++
++echo "==> nginx"
++cp "$APP/deploy/nginx-$DOMAIN.conf" "/etc/nginx/sites-available/$DOMAIN"
++ln -sf "/etc/nginx/sites-available/$DOMAIN" "/etc/nginx/sites-enabled/$DOMAIN"
++nginx -t && systemctl reload nginx
++
++echo "==> HTTPS"
++certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos --redirect -m "${CERTBOT_EMAIL:-admin@shoppy.co.tz}" \
++  || echo "    certbot failed - check the DNS A record for $DOMAIN, then re-run: certbot --nginx -d $DOMAIN"
++
++echo
++echo "Done. Create the first admin user (as $DEPLOY_USER):"
++echo "  cd $APP/backend && source eva/bin/activate && python manage.py createsuperuser"
+diff --git a/deploy/update.sh b/deploy/update.sh
+new file mode 100755
+index 0000000..b02aa68
+--- /dev/null
++++ b/deploy/update.sh
+@@ -0,0 +1,14 @@
++#!/usr/bin/env bash
++# Pull the latest code and redeploy. Run as deployuser (sudo is used only for the restart):
++#   bash ~/landflow-erp/deploy/update.sh
++set -euo pipefail
++APP=/home/deployuser/landflow-erp
++cd "$APP" && git pull --ff-only
++cd backend
++eva/bin/pip install -q -r requirements.txt
++eva/bin/python manage.py migrate --noinput
++eva/bin/python manage.py collectstatic --noinput
++cd ../frontend && npm ci && npm run build
++chmod -R o+rX "$APP/frontend/dist" "$APP/backend/staticfiles" "$APP/backend/media"
++sudo systemctl restart landflow-gunicorn landflow-celery landflow-celerybeat
++echo "Updated."
+diff --git a/frontend/package-lock.json b/frontend/package-lock.json
+index f7f77f2..092c708 100644
+--- a/frontend/package-lock.json
++++ b/frontend/package-lock.json
+@@ -64,6 +64,17 @@
+         "tslib": "^2.4.0"
+       }
+     },
++    "node_modules/@emnapi/runtime": {
++      "version": "2.0.0-beta.2",
++      "resolved": "https://registry.npmjs.org/@emnapi/runtime/-/runtime-2.0.0-beta.2.tgz",
++      "integrity": "sha512-JcrSPzPvZuNZvJqPTF9Fw25LbOJ8avzFVlaf2grmH4Cku0oGP47tRgqPZadcfj3YoZMHkFVnCYFbQM8I+i5QEw==",
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "dependencies": {
++        "tslib": "^2.4.0"
++      }
++    },
+     "node_modules/@emnapi/wasi-threads": {
+       "version": "2.0.1",
+       "resolved": "https://registry.npmjs.org/@emnapi/wasi-threads/-/wasi-threads-2.0.1.tgz",
+@@ -2463,8 +2474,7 @@
+       "version": "1.1.0",
+       "resolved": "https://registry.npmjs.org/@standard-schema/spec/-/spec-1.1.0.tgz",
+       "integrity": "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==",
+-      "license": "MIT",
+-      "peer": true
++      "license": "MIT"
+     },
+     "node_modules/@standard-schema/utils": {
+       "version": "0.3.0",
+@@ -3128,7 +3138,6 @@
+       "integrity": "sha512-Dh8vAsV36ig5wa9OX4pXvMc9D3Veibfw2wix0CUwYODLD8nkj9UsLjASr49nPg+2eKzxhBV+v7L8pXvT4e639Q==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "undici-types": "~7.18.0"
+       }
+@@ -3139,7 +3148,6 @@
+       "integrity": "sha512-MXfmqaVPEVgkBT/aY0aGCkRWWtByiYQXo3xdQ8r5RzuFrPiRn8Gar2tQdXSUQ2GKV3bkXckek89V8wQBY2Q/Aw==",
+       "devOptional": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "csstype": "^3.2.2"
+       }
+@@ -3150,7 +3158,6 @@
+       "integrity": "sha512-jp2L/eY6fn+KgVVQAOqYItbF0VY/YApe5Mz2F0aykSO8gx31bYCZyvSeYxCHKvzHG5eZjc+zyaS5BrBWya2+kQ==",
+       "devOptional": true,
+       "license": "MIT",
+-      "peer": true,
+       "peerDependencies": {
+         "@types/react": "^19.2.0"
+       }
+@@ -3815,8 +3822,7 @@
+       "version": "1.9.4",
+       "resolved": "https://registry.npmjs.org/leaflet/-/leaflet-1.9.4.tgz",
+       "integrity": "sha512-nxS1ynzJOmOlHp+iL3FyWqK89GtNL8U8rvlMOsQdTTssxZwCXh8N2NB3GDQOL+YR3XnWyZAxwQixURb+FA74PA==",
+-      "license": "BSD-2-Clause",
+-      "peer": true
++      "license": "BSD-2-Clause"
+     },
+     "node_modules/lightningcss": {
+       "version": "1.33.0",
+@@ -4230,7 +4236,6 @@
+       "integrity": "sha512-RvwwcruNjI1ncT5xRakeyS9Lf8lcItv34KD+aif+VH9kduAyfYBipGh12274xtenIPZ119/R9BdTBa8gAwSh0A==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "engines": {
+         "node": ">=12"
+       },
+@@ -4358,7 +4363,6 @@
+       "resolved": "https://registry.npmjs.org/react/-/react-19.2.8.tgz",
+       "integrity": "sha512-PWaYA1L/q9u2u7xYQi+Y3L3Yfnie7XyLeaJICV1MGD6LprsBxcAqGjYyr0eY3p+QdsA+x/Irkt4Qif8D63+Sbw==",
+       "license": "MIT",
+-      "peer": true,
+       "engines": {
+         "node": ">=0.10.0"
+       }
+@@ -4368,7 +4372,6 @@
+       "resolved": "https://registry.npmjs.org/react-dom/-/react-dom-19.2.8.tgz",
+       "integrity": "sha512-rVprimfGBG3DR+Tq0IQG2DT5PxKth1WIGDmj5yPmlzr4YBe7uyE+Du4oVqTDXZSHGGGXRtTJEGSSePyQCMBglQ==",
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "scheduler": "^0.27.0"
+       },
+@@ -4381,7 +4384,6 @@
+       "resolved": "https://registry.npmjs.org/react-hook-form/-/react-hook-form-7.83.0.tgz",
+       "integrity": "sha512-AXt8cMCmx5a7u4uvpb2uRFVrWQhllI4pV+LSykxIac/hjt44TnQkmX9BKuQi2i+LDC62esmiLpilkav+kjVf/A==",
+       "license": "MIT",
+-      "peer": true,
+       "engines": {
+         "node": ">=18.0.0"
+       },
+@@ -4419,7 +4421,6 @@
+       "resolved": "https://registry.npmjs.org/react-redux/-/react-redux-9.3.0.tgz",
+       "integrity": "sha512-KQopgqFo/p/fgmAs5qz6p5RWaNAzq40WAu7fJIXnQpYxFPbJYtsJPWvGeF2rOBaY/kEuV77AVsX8TsQzKm+A/g==",
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "@types/use-sync-external-store": "^0.0.6",
+         "use-sync-external-store": "^1.4.0"
+@@ -4579,8 +4580,7 @@
+       "version": "5.0.1",
+       "resolved": "https://registry.npmjs.org/redux/-/redux-5.0.1.tgz",
+       "integrity": "sha512-M9/ELqF6fy8FwmkpnF0S3YKOqMyoWJ4+CS5Efg2ct3oY9daQvd/Pc71FpGZsVsbl3Cpb+IIcjBDUnnyBdQbq4w==",
+-      "license": "MIT",
+-      "peer": true
++      "license": "MIT"
+     },
+     "node_modules/redux-thunk": {
+       "version": "3.1.0",
+@@ -4823,7 +4823,6 @@
+       "integrity": "sha512-7ULLwsCdYx/nRyrpiEwvqb5TFHrMVZyBt+rg/OAXT7rgj/z+DtTDyKFeLAdDkubDVDKD8jOsndmy7m55XcfUsw==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "lightningcss": "^1.32.0",
+         "picomatch": "^4.0.5",
+@@ -4901,7 +4900,6 @@
+       "resolved": "https://registry.npmjs.org/zod/-/zod-4.4.3.tgz",
+       "integrity": "sha512-ytENFjIJFl2UwYglde2jchW2Hwm4GJFLDiSXWdTrJQBIN9Fcyp7n4DhxJEiWNAJMV1/BqWfW/kkg71UDcHJyTQ==",
+       "license": "MIT",
+-      "peer": true,
+       "funding": {
+         "url": "https://github.com/sponsors/colinhacks"
+       }

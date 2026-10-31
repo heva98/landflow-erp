@@ -1,0 +1,13 @@
+[Unit]
+Description=LandFlow ERP Celery worker
+After=network.target redis-server.service postgresql.service
+
+[Service]
+User=deployuser
+Group=deployuser
+WorkingDirectory=/home/deployuser/landflow-erp/backend
+ExecStart=/home/deployuser/landflow-erp/backend/eva/bin/celery -A config worker --loglevel=INFO --concurrency=2
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

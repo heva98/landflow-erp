@@ -1,0 +1,14 @@
+[Unit]
+Description=LandFlow ERP Celery beat (reservation expiry, installment reminders)
+After=network.target redis-server.service
+
+[Service]
+User=deployuser
+Group=deployuser
+WorkingDirectory=/home/deployuser/landflow-erp/backend
+ExecStart=/home/deployuser/landflow-erp/backend/eva/bin/celery -A config beat --loglevel=INFO \
+    --schedule=/home/deployuser/landflow-erp/backend/celerybeat-schedule
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

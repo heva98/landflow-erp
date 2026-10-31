@@ -1,0 +1,16 @@
+[Unit]
+Description=LandFlow ERP (gunicorn)
+After=network.target postgresql.service redis-server.service
+
+[Service]
+User=deployuser
+Group=deployuser
+WorkingDirectory=/home/deployuser/landflow-erp/backend
+RuntimeDirectory=landflow
+ExecStart=/home/deployuser/landflow-erp/backend/eva/bin/gunicorn config.wsgi:application \
+    --bind unix:/run/landflow/gunicorn.sock --workers 3 --timeout 120 \
+    --access-logfile - --error-logfile -
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
