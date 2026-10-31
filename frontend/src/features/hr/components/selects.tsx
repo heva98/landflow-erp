@@ -1,6 +1,25 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
-import { useDepartmentsQuery, useEmployeesQuery, useLeaveTypesQuery } from '../hooks/use-hr'
+import { useDepartmentsQuery, useEmployeesQuery, useJobTitlesQuery, useLeaveTypesQuery } from '../hooks/use-hr'
+
+export function JobTitleSelect({ value, onChange }: { value: string; onChange: (name: string) => void }) {
+  const { data, isLoading } = useJobTitlesQuery()
+
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger>
+        <SelectValue placeholder={isLoading ? 'Loading job titles…' : 'Select a job title'} />
+      </SelectTrigger>
+      <SelectContent>
+        {data?.results.map((jobTitle) => (
+          <SelectItem key={jobTitle.id} value={jobTitle.name}>
+            {jobTitle.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
 
 export function DepartmentSelect({ value, onChange }: { value: string; onChange: (id: string) => void }) {
   const { data, isLoading } = useDepartmentsQuery()

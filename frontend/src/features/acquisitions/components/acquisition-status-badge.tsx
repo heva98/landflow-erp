@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/badge'
 import { ACQUISITION_STATUS_LABELS, type AcquisitionStatus } from '../types'
 
 const statusVariant: Record<AcquisitionStatus, 'secondary' | 'info' | 'warning' | 'success' | 'destructive'> = {
-  potential: 'secondary',
+  potential: 'warning',
   negotiating: 'info',
   approved: 'warning',
   purchased: 'success',

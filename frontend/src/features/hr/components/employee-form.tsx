@@ -14,7 +14,7 @@ import { useCreateDocumentMutation } from '@/features/documents/hooks/use-docume
 import type { DocumentType } from '@/features/documents/types'
 
 import { EMPLOYMENT_TYPE_LABELS, EMPLOYMENT_TYPES, type Employee, type EmployeeInput } from '../types'
-import { DepartmentSelect, EmployeeSelect } from './selects'
+import { DepartmentSelect, EmployeeSelect, JobTitleSelect } from './selects'
 
 const employeeFormSchema = z.object({
   full_name: z.string().min(1, 'Name is required').max(255),
@@ -144,8 +144,12 @@ export function EmployeeForm({ defaultValues, submitLabel, onSubmit, onSuccess, 
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="job_title">Job title</Label>
-          <Input id="job_title" {...register('job_title')} />
+          <Label>Job title</Label>
+          <Controller
+            control={control}
+            name="job_title"
+            render={({ field }) => <JobTitleSelect value={field.value ?? ''} onChange={field.onChange} />}
+          />
         </div>
 
         <div className="flex flex-col gap-1.5">

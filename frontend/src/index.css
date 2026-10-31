@@ -33,6 +33,8 @@
   --warning-foreground: #1c1508;
   --info: #2563eb;
   --info-foreground: #ffffff;
+  --success: #16a34a;
+  --success-foreground: #ffffff;
 
   --border: #d8dcee;
   --input: #d8dcee;
@@ -76,6 +78,8 @@
   --warning-foreground: #1c1508;
   --info: #2563eb;
   --info-foreground: #ffffff;
+  --success: #22c55e;
+  --success-foreground: #052e16;
 
   --border: #232c5e;
   --input: #232c5e;
@@ -115,6 +119,8 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
 
   --color-border: var(--border);
   --color-input: var(--input);

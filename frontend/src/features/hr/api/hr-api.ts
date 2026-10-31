@@ -6,6 +6,8 @@ import type {
   DepartmentInput,
   Employee,
   EmployeeInput,
+  JobTitle,
+  JobTitleInput,
   LeaveRequest,
   LeaveRequestInput,
   LeaveType,
@@ -16,6 +18,23 @@ import type {
   PerformanceReview,
   PerformanceReviewInput,
 } from '../types'
+
+// -- Job titles -----------------------------------------------------------------
+
+export async function fetchJobTitles(params: { search?: string } = {}) {
+  const response = await apiClient.get<PaginatedResponse<JobTitle>>('/job-titles/', { params })
+  return response.data
+}
+
+export async function createJobTitle(input: JobTitleInput) {
+  const response = await apiClient.post<JobTitle>('/job-titles/', input)
+  return response.data
+}
+
+export async function updateJobTitle(id: string, input: JobTitleInput) {
+  const response = await apiClient.put<JobTitle>(`/job-titles/${id}/`, input)
+  return response.data
+}
 
 // -- Departments --------------------------------------------------------------
 

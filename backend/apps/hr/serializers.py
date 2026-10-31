@@ -1,6 +1,13 @@
 from rest_framework import serializers
 
-from .models import Attendance, Department, Employee, LeaveRequest, LeaveType, PayrollRecord, PerformanceReview
+from .models import Attendance, Department, Employee, JobTitle, LeaveRequest, LeaveType, PayrollRecord, PerformanceReview
+
+
+class JobTitleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = JobTitle
+        fields = ['id', 'name', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at']
 
 
 class DepartmentSerializer(serializers.ModelSerializer):

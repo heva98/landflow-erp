@@ -12,12 +12,23 @@ from .filters import (
     AttendanceFilter, DepartmentFilter, EmployeeFilter, LeaveRequestFilter, LeaveTypeFilter, PayrollRecordFilter,
     PerformanceReviewFilter,
 )
-from .models import Attendance, Department, Employee, LeaveRequest, LeaveType, PayrollRecord, PerformanceReview
+from .models import (
+    Attendance, Department, Employee, JobTitle, LeaveRequest, LeaveType, PayrollRecord, PerformanceReview,
+)
 from .permissions import CanManageLeaveRequestWorkflow
 from .serializers import (
-    AttendanceSerializer, DepartmentSerializer, EmployeeSerializer, LeaveRequestSerializer, LeaveTypeSerializer,
-    PayrollRecordSerializer, PerformanceReviewSerializer,
+    AttendanceSerializer, DepartmentSerializer, EmployeeSerializer, JobTitleSerializer, LeaveRequestSerializer,
+    LeaveTypeSerializer, PayrollRecordSerializer, PerformanceReviewSerializer,
 )
+
+
+class JobTitleViewSet(viewsets.ModelViewSet):
+    queryset = JobTitle.objects.all()
+    serializer_class = JobTitleSerializer
+    permission_classes = [IsAuthenticated, RoleBasedModelPermissions]
+    filter_backends = [SearchFilter, OrderingFilter]
+    search_fields = ['name']
+    ordering_fields = ['name', 'created_at']
 
 
 class DepartmentViewSet(viewsets.ModelViewSet):

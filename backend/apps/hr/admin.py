@@ -1,6 +1,14 @@
 from django.contrib import admin
 
-from .models import Attendance, Department, Employee, LeaveRequest, LeaveType, PayrollRecord, PerformanceReview
+from .models import (
+    Attendance, Department, Employee, JobTitle, LeaveRequest, LeaveType, PayrollRecord, PerformanceReview,
+)
+
+
+@admin.register(JobTitle)
+class JobTitleAdmin(admin.ModelAdmin):
+    list_display = ('name',)
+    search_fields = ('name',)
 
 
 @admin.register(Department)

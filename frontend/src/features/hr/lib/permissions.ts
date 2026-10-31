@@ -3,6 +3,7 @@ function has(permissions: string[] | undefined, codename: string): boolean {
   return permissions.includes('*') || permissions.includes(codename)
 }
 
+export const canManageJobTitles = (p: string[] | undefined) => has(p, 'hr.add_jobtitle')
 export const canManageDepartments = (p: string[] | undefined) => has(p, 'hr.add_department')
 export const canManageEmployees = (p: string[] | undefined) => has(p, 'hr.add_employee')
 export const canManageAttendance = (p: string[] | undefined) => has(p, 'hr.add_attendance')

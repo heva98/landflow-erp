@@ -7,9 +7,52 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuth } from '@/features/auth/hooks/use-auth'
 
 import { DepartmentDialog } from '../components/department-dialog'
+import { JobTitleDialog } from '../components/job-title-dialog'
 import { LeaveTypeDialog } from '../components/leave-type-dialog'
-import { useDepartmentsQuery, useLeaveTypesQuery } from '../hooks/use-hr'
-import { canManageDepartments, canManageLeaveTypes } from '../lib/permissions'
+import { useDepartmentsQuery, useJobTitlesQuery, useLeaveTypesQuery } from '../hooks/use-hr'
+import { canManageDepartments, canManageJobTitles, canManageLeaveTypes } from '../lib/permissions'
+
+function JobTitlesTab() {
+  const { user } = useAuth()
+  const canManage = canManageJobTitles(user?.permissions)
+  const { data, isLoading } = useJobTitlesQuery()
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex justify-end">{canManage && <JobTitleDialog />}</div>
+      <div className="rounded-xl bg-card ring-1 ring-foreground/10">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-12">SN</TableHead>
+              <TableHead>Name</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {isLoading && (
+              <TableRow>
+                <TableCell colSpan={3} className="text-center text-muted-foreground">Loading…</TableCell>
+              </TableRow>
+            )}
+            {data && data.results.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={3} className="text-center text-muted-foreground">No job titles yet.</TableCell>
+              </TableRow>
+            )}
+            {data?.results.map((jobTitle, index) => (
+              <TableRow key={jobTitle.id}>
+                <TableCell className="text-muted-foreground">{index + 1}</TableCell>
+                <TableCell className="font-medium text-foreground">{jobTitle.name}</TableCell>
+                <TableCell className="text-right">{canManage && <JobTitleDialog jobTitle={jobTitle} />}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  )
+}
 
 function DepartmentsTab() {
   const { user } = useAuth()
@@ -116,10 +159,14 @@ export function HrSettingsPage() {
       <Tabs defaultValue="departments">
         <TabsList>
           <TabsTrigger value="departments">Departments</TabsTrigger>
+          <TabsTrigger value="job-titles">Job titles</TabsTrigger>
           <TabsTrigger value="leave-types">Leave types</TabsTrigger>
         </TabsList>
         <TabsContent value="departments">
           <DepartmentsTab />
+        </TabsContent>
+        <TabsContent value="job-titles">
+          <JobTitlesTab />
         </TabsContent>
         <TabsContent value="leave-types">
           <LeaveTypesTab />

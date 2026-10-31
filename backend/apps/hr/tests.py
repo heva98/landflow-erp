@@ -8,7 +8,9 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import Role, User
 
-from .models import Attendance, Department, Employee, LeaveRequest, LeaveType, PayrollRecord, PerformanceReview
+from .models import (
+    Attendance, Department, Employee, JobTitle, LeaveRequest, LeaveType, PayrollRecord, PerformanceReview,
+)
 
 
 @pytest.fixture
@@ -273,6 +275,37 @@ def test_payroll_unique_per_employee_per_period(employee):
             employee=employee, pay_period_start='2026-08-01', pay_period_end='2026-08-31',
             basic_salary=Decimal('1500000.00'),
         )
+
+
+# ---------------------------------------------------------------------------
+# Job titles
+# ---------------------------------------------------------------------------
+
+@pytest.mark.django_db
+def test_job_titles_are_seeded_by_migration():
+    seeded = set(JobTitle.objects.values_list('name', flat=True))
+    assert {'Sales Officer', 'Marketing Officer', 'ICT Officer'} <= seeded
+
+
+@pytest.mark.django_db
+def test_managing_director_can_manage_job_titles(api_client, managing_director):
+    api_client.force_authenticate(user=managing_director)
+
+    response = api_client.post(reverse('jobtitle-list'), {'name': 'Legal Officer'})
+    assert response.status_code == status.HTTP_201_CREATED, response.data
+    job_title = JobTitle.objects.get(id=response.data['id'])
+
+    response = api_client.put(reverse('jobtitle-detail', args=[job_title.id]), {'name': 'Senior Legal Officer'})
+    assert response.status_code == status.HTTP_200_OK, response.data
+    job_title.refresh_from_db()
+    assert job_title.name == 'Senior Legal Officer'
+
+
+@pytest.mark.django_db
+def test_sales_agent_cannot_manage_job_titles(api_client, sales_agent):
+    api_client.force_authenticate(user=sales_agent)
+    response = api_client.post(reverse('jobtitle-list'), {'name': 'Legal Officer'})
+    assert response.status_code == status.HTTP_403_FORBIDDEN
 
 
 @pytest.mark.django_db

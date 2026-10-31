@@ -9,12 +9,14 @@ import {
   createEmployee,
   createLeaveRequest,
   createLeaveType,
+  createJobTitle,
   createPayrollRecord,
   createPerformanceReview,
   fetchAttendance,
   fetchDepartments,
   fetchEmployee,
   fetchEmployees,
+  fetchJobTitles,
   fetchLeaveRequests,
   fetchLeaveTypes,
   fetchPayrollRecords,
@@ -27,15 +29,39 @@ import {
   terminateEmployee,
   updateDepartment,
   updateEmployee,
+  updateJobTitle,
 } from '../api/hr-api'
 import type {
   DepartmentInput,
   EmployeeInput,
+  JobTitleInput,
   LeaveRequestInput,
   LeaveTypeInput,
   PayrollRecordInput,
   PerformanceReviewInput,
 } from '../types'
+
+// -- Job titles -----------------------------------------------------------------
+
+export function useJobTitlesQuery(params: { search?: string } = {}) {
+  return useQuery({ queryKey: ['job-titles', params], queryFn: () => fetchJobTitles(params) })
+}
+
+export function useCreateJobTitleMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: JobTitleInput) => createJobTitle(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['job-titles'] }),
+  })
+}
+
+export function useUpdateJobTitleMutation(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: JobTitleInput) => updateJobTitle(id, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['job-titles'] }),
+  })
+}
 
 // -- Departments --------------------------------------------------------------
 

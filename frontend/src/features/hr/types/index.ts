@@ -43,6 +43,13 @@ export const PAYROLL_STATUS_LABELS: Record<PayrollStatus, string> = {
   paid: 'Paid',
 }
 
+export interface JobTitle {
+  id: string
+  name: string
+  created_at: string
+  updated_at: string
+}
+
 export interface Department {
   id: string
   name: string
@@ -165,6 +172,10 @@ export interface PaginatedResponse<T> {
   next: string | null
   previous: string | null
   results: T[]
+}
+
+export interface JobTitleInput {
+  name: string
 }
 
 export interface DepartmentInput {

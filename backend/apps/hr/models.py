@@ -28,6 +28,16 @@ class Department(BaseModel):
         return self.name
 
 
+class JobTitle(BaseModel):
+    name = models.CharField(max_length=255, unique=True)
+
+    class Meta:
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
 class Employee(BaseModel):
     class EmploymentType(models.TextChoices):
         FULL_TIME = 'full_time', 'Full Time'
