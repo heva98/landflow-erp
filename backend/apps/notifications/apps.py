@@ -9,6 +9,7 @@ class NotificationsConfig(AppConfig):
     def ready(self):
         from apps.core.audit import register_for_audit
 
-        from .models import Notification
+        from .models import InAppNotification, Notification
 
         register_for_audit(Notification)
+        register_for_audit(InAppNotification)

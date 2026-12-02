@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
@@ -56,3 +57,47 @@ class Notification(BaseModel):
 
     def __str__(self):
         return f'{self.get_notification_type_display()} to {self.recipient_email} ({self.status})'
+
+
+class InAppNotification(BaseModel):
+    """
+    A staff member's bell/inbox entry. Separate from Notification (outbound
+    email/SMS/WhatsApp), whose one-row-per-(type, source) uniqueness is right
+    for idempotent reminders but wrong here: the same task can legitimately
+    notify the same person many times (reassigned, mentioned again, ...).
+    """
+
+    class Verb(models.TextChoices):
+        TASK_ASSIGNED = 'task_assigned', 'Task Assigned'
+        TASK_MENTIONED = 'task_mentioned', 'Mentioned in Task'
+        TASK_COMMENTED = 'task_commented', 'New Comment on Task'
+        TASK_STATUS_CHANGED = 'task_status_changed', 'Task Status Changed'
+        TASK_DUE_SOON = 'task_due_soon', 'Task Due Soon'
+        TASK_OVERDUE = 'task_overdue', 'Task Overdue'
+
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='in_app_notifications',
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='+',
+    )
+    verb = models.CharField(max_length=50, choices=Verb.choices)
+    title = models.CharField(max_length=255)
+    body = models.TextField(blank=True)
+
+    content_type = models.ForeignKey(ContentType, on_delete=models.PROTECT, related_name='+')
+    object_id = models.CharField(max_length=255)
+    target = GenericForeignKey('content_type', 'object_id')
+
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['recipient', 'read_at', '-created_at']),
+            models.Index(fields=['content_type', 'object_id']),
+        ]
+
+    def __str__(self):
+        return f'{self.get_verb_display()} for {self.recipient}'

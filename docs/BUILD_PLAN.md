@@ -188,6 +188,19 @@ The revenue spine of the business. Build strictly in this order.
 > WhatsApp template management, currencies, locations, and the approval-workflow
 > configuration. Users/roles/permissions already exist from P0.2 — build the UI for them.
 
+### P3.6 — Task Management (spec Module 21)
+> Build `apps/tasks`: task lists, tasks (single assignee + watchers, subtasks,
+> checklists), assignment history, comments with mentions, field-level activity
+> feed. Row-level scoping (own / watched / list member / direct reports via
+> `Employee.manager`) on top of role permissions; custom `tasks.assign_task`
+> permission. Add `notifications.InAppNotification` for the bell/inbox. Frontend:
+> My Tasks, List, Board (`@dnd-kit`), detail side panel. Celery beat due/overdue
+> reminders. Pause after models.
+>
+> Follow-ups: Tasks tab on Project/Acquisition/Plot/Lead, lifecycle-triggered task
+> templates, recurring tasks, workload view; later dependencies, time tracking and
+> folding `site_visits.FollowUp` into tasks.
+
 ---
 
 ## Deferred (not now)

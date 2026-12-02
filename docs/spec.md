@@ -480,6 +480,30 @@ Each project contains plots. Each plot has:
 
 ---
 
+## Module 21 — Task Management
+
+Internal work tracking and duty assignment for staff (ClickUp-style, scoped to
+what an ERP needs).
+
+- Task Lists (boards), optionally tied to a Project or Department
+- Tasks with subtasks (one level), checklists, priority, start/due dates, estimates
+- Single accountable assignee per task, plus watchers
+- Assignment history (who assigned which duty to whom, and when)
+- Comments with @mentions
+- Activity feed (field-level change history per task)
+- Optional link from a task to any ERP record (Plot, Acquisition, Lead, Sale Agreement…)
+- Views: My Tasks, List, Board (Kanban, drag and drop), task detail panel
+- In-app notifications (assigned, mentioned, due soon, overdue)
+- Later: lifecycle-triggered task templates, recurring tasks, workload view,
+  dependencies, time tracking
+
+**Status:** To Do · In Progress · In Review · Blocked · Done · Cancelled
+**Priority:** Urgent · High · Normal · Low
+
+**Out of scope:** custom fields, per-list custom statuses, docs, chat, goals.
+
+---
+
 ## Automation
 
 The system should automatically:

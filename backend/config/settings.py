@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     'apps.agents',
     'apps.inventory',
     'apps.administration',
+    'apps.tasks',
 ]
 
 AUTH_USER_MODEL = 'accounts.User'
