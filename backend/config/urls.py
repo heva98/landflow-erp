@@ -40,6 +40,8 @@ urlpatterns = [
     path('api/v1/', include('apps.inventory.urls')),
     path('api/v1/', include('apps.core.urls')),
     path('api/v1/', include('apps.administration.urls')),
+    path('api/v1/', include('apps.tasks.urls')),
+    path('api/v1/', include('apps.notifications.urls')),
 ]
 
 if settings.DEBUG:

@@ -243,4 +243,12 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'apps.installments.tasks.send_installment_overdue_alerts',
         'schedule': crontab(hour=7, minute=30),
     },
+    'send-task-due-soon-reminders': {
+        'task': 'apps.tasks.tasks.send_task_due_soon_reminders',
+        'schedule': crontab(hour=7, minute=0),
+    },
+    'send-task-overdue-alerts': {
+        'task': 'apps.tasks.tasks.send_task_overdue_alerts',
+        'schedule': crontab(hour=7, minute=5),
+    },
 }

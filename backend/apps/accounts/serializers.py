@@ -78,3 +78,14 @@ class ActivityLoggingTokenObtainPairSerializer(TokenObtainPairSerializer):
             raise
         log_activity(actor=self.user, action='login', description=self.user.email)
         return data
+
+
+class UserSummarySerializer(serializers.ModelSerializer):
+    """Compact user reference for embedding in other resources (assignee, author, ...)."""
+
+    full_name = serializers.CharField(source='get_full_name', read_only=True)
+
+    class Meta:
+        model = User
+        fields = ['id', 'email', 'full_name']
+        read_only_fields = fields
