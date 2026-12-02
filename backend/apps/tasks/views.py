@@ -10,7 +10,9 @@ from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 
+from apps.accounts.models import User
 from apps.accounts.permissions import RoleBasedModelPermissions
+from apps.accounts.serializers import UserSummarySerializer
 
 from . import services
 from .filters import ChecklistItemFilter, TaskCommentFilter, TaskFilter, TaskListFilter
@@ -93,7 +95,7 @@ class TaskViewSet(viewsets.ModelViewSet):
         # Detail POST actions would otherwise map to add_task.
         if self.action in ('move', 'assign'):
             return [IsAuthenticated(), _requires('tasks.change_task')()]
-        if self.action in ('watchers', 'activity', 'assignments', 'workload'):
+        if self.action in ('watchers', 'activity', 'assignments', 'workload', 'people'):
             return [IsAuthenticated(), _requires('tasks.view_task')()]
         return super().get_permissions()
 
@@ -208,6 +210,21 @@ class TaskViewSet(viewsets.ModelViewSet):
         queryset = task.assignments.select_related('assignee', 'assigned_by')
         page = self.paginate_queryset(queryset)
         return self.get_paginated_response(TaskAssignmentSerializer(page, many=True).data)
+
+    @action(detail=False, methods=['get'])
+    def people(self, request):
+        """
+        Active staff to pick as assignee, watcher or @mention — name and email
+        only. Exists so task pickers work for roles without accounts.view_user.
+        """
+        queryset = User.objects.filter(is_active=True).exclude(role__name='Customer').order_by('first_name', 'email')
+        search = request.query_params.get('search', '').strip()
+        if search:
+            queryset = queryset.filter(
+                Q(email__icontains=search) | Q(first_name__icontains=search) | Q(last_name__icontains=search)
+            )
+        page = self.paginate_queryset(queryset)
+        return self.get_paginated_response(UserSummarySerializer(page, many=True).data)
 
     @action(detail=False, methods=['get'])
     def workload(self, request):

@@ -609,3 +609,17 @@ def test_overdue_alert_sent_once_and_skips_closed(board, agent):
     _task(board, assignee=agent, due_date=TODAY - datetime.timedelta(days=3), status=Task.Status.DONE)
     assert send_task_overdue_alerts() == 1
     assert send_task_overdue_alerts() == 0
+
+
+@pytest.mark.django_db
+def test_people_picker_lists_active_staff_only(api_client, agent, manager, customer):
+    inactive = _user('gone@landflow.co.tz', 'Surveyor')
+    inactive.is_active = False
+    inactive.save()
+    response = _as(api_client, agent).get(reverse('task-people'))
+    assert response.status_code == status.HTTP_200_OK
+    emails = {row['email'] for row in response.data['results']}
+    assert emails == {agent.email, manager.email}
+    assert set(response.data['results'][0]) == {'id', 'email', 'full_name'}
+    searched = _as(api_client, agent).get(reverse('task-people'), {'search': 'Neema'})
+    assert [row['email'] for row in searched.data['results']] == [manager.email]

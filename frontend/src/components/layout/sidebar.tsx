@@ -9,6 +9,8 @@ import {
   CalendarOff,
   ChevronDown,
   ClipboardList,
+  FolderKanban,
+  ListChecks,
   Contact,
   FileText,
   Globe,
@@ -36,6 +38,8 @@ interface NavItem {
   label: string
   icon: typeof LayoutDashboard
   path?: string
+  /** Match the path exactly, so a parent route isn't highlighted on its children. */
+  end?: boolean
 }
 
 interface NavGroup {
@@ -52,6 +56,14 @@ function isGroup(entry: NavEntry): entry is NavGroup {
 
 const navEntries: NavEntry[] = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' },
+  {
+    label: 'Tasks',
+    icon: ListChecks,
+    items: [
+      { label: 'My Tasks', icon: ListChecks, path: '/tasks', end: true },
+      { label: 'Boards', icon: FolderKanban, path: '/tasks/boards' },
+    ],
+  },
   {
     label: 'Land & Projects',
     icon: Building2,
@@ -111,11 +123,12 @@ const navEntries: NavEntry[] = [
 
 const helpItems: NavItem[] = [{ label: 'User Manual', icon: BookOpen, path: '/manual' }]
 
-function renderNavItem({ label, icon: Icon, path }: NavItem, nested = false) {
+function renderNavItem({ label, icon: Icon, path, end }: NavItem, nested = false) {
   return path ? (
     <NavLink
       key={label}
       to={path}
+      end={end}
       className={({ isActive }) =>
         cn(
           'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',

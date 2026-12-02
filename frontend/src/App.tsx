@@ -40,6 +40,15 @@ const AdministrationPage = lazy(() =>
 const UsersListPage = lazy(() =>
   import('@/features/accounts/pages/users-list-page').then((m) => ({ default: m.UsersListPage })),
 )
+const MyTasksPage = lazy(() =>
+  import('@/features/tasks/pages/my-tasks-page').then((m) => ({ default: m.MyTasksPage })),
+)
+const TaskBoardPage = lazy(() =>
+  import('@/features/tasks/pages/task-board-page').then((m) => ({ default: m.TaskBoardPage })),
+)
+const TaskBoardsPage = lazy(() =>
+  import('@/features/tasks/pages/task-boards-page').then((m) => ({ default: m.TaskBoardsPage })),
+)
 const ManualPage = lazy(() => import('@/features/manual/pages/manual-page').then((m) => ({ default: m.ManualPage })))
 const CustomerCreatePage = lazy(() =>
   import('@/features/crm/pages/customer-create-page').then((m) => ({ default: m.CustomerCreatePage })),
@@ -214,6 +223,9 @@ function AppRoutes() {
         >
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/manual" element={<ManualPage />} />
+          <Route path="/tasks" element={<MyTasksPage />} />
+          <Route path="/tasks/boards" element={<TaskBoardsPage />} />
+          <Route path="/tasks/boards/:id" element={<TaskBoardPage />} />
           <Route path="/acquisitions" element={<AcquisitionsListPage />} />
           <Route path="/acquisitions/new" element={<AcquisitionCreatePage />} />
           <Route path="/acquisitions/:id" element={<AcquisitionDetailPage />} />
